@@ -213,13 +213,14 @@ public class CommonFunction {
             return;
         }
         User author = message.getFrom();
-        log.warn("bot_moderation_trace stage=received updateId={} chatId={} messageId={} edited={} fromId={} fromBot={} senderChatId={} viaBotId={} forwardOriginType={} legacyForwardBot={} hasText={} hasPhoto={} hasButtons={}",
+        log.warn("bot_moderation_trace stage=received updateId={} chatId={} messageId={} edited={} fromId={} fromBot={} senderChatId={} viaBotId={} forwardOriginType={} legacyForwardBot={} hasText={} hasPhoto={} hasButtons={} hasContact={}",
                 update.getUpdateId(), message.getChatId(), message.getMessageId(), !update.hasMessage(),
                 author == null ? null : author.getId(), author == null ? null : author.getIsBot(),
                 message.getSenderChat() == null ? null : message.getSenderChat().getId(),
                 message.getViaBot() == null ? null : message.getViaBot().getId(),
                 message.getForwardOrigin() == null ? null : message.getForwardOrigin().getClass().getSimpleName(),
-                isBot(message.getForwardFrom()), message.hasText(), message.hasPhoto(), message.getReplyMarkup() != null);
+                isBot(message.getForwardFrom()), message.hasText(), message.hasPhoto(), message.getReplyMarkup() != null,
+                message.hasContact());
     }
 
     private boolean moderateBotMessage(AbsSender sender, Update update) {
@@ -234,34 +235,48 @@ public class CommonFunction {
             traceModerationResult(update, "source_not_bot");
             return false;
         }
+        deleteUnlessGroupAdmin(sender, update, "", "Bot消息");
+        return true;
+    }
+
+    boolean moderateContactMessage(AbsSender sender, Update update) {
+        if (!update.getMessage().hasContact()) {
+            return false;
+        }
+        // 群内普通成员发送或转发的联系人卡片直接删除，不读取卡片内容。
+        deleteUnlessGroupAdmin(sender, update, "contact_", "联系人卡片");
+        return true;
+    }
+
+    private void deleteUnlessGroupAdmin(AbsSender sender, Update update, String resultPrefix, String messageType) {
+        Message message = update.getMessage();
         String chatId = message.getChatId().toString();
         // 本群匿名管理员以本群身份发言；频道马甲不享受此豁免。
         if (message.getSenderChat() != null && message.getChatId().equals(message.getSenderChat().getId())) {
-            traceModerationResult(update, "anonymous_admin");
-            return true;
+            traceModerationResult(update, resultPrefix + "anonymous_admin");
+            return;
         }
         try {
-            if (message.getSenderChat() == null && author != null && checkUser.isGroupAdmin(sender, update)) {
-                traceModerationResult(update, "admin");
-                return true;
+            if (message.getSenderChat() == null && message.getFrom() != null && checkUser.isGroupAdmin(sender, update)) {
+                traceModerationResult(update, resultPrefix + "admin");
+                return;
             }
         } catch (TelegramApiException e) {
-            traceModerationResult(update, "admin_check_failed");
-            log.warn("Bot消息管理员身份查询失败：chatId={} messageId={}", chatId, message.getMessageId(), e);
-            return true;
+            traceModerationResult(update, resultPrefix + "admin_check_failed");
+            log.warn("{}管理员身份查询失败：chatId={} messageId={}", messageType, chatId, message.getMessageId(), e);
+            return;
         }
         try {
             if (!Boolean.TRUE.equals(sender.execute(new DeleteMessage(chatId, message.getMessageId())))) {
-                traceModerationResult(update, "delete_unconfirmed");
-                log.warn("Bot消息删除未确认：chatId={} messageId={}", chatId, message.getMessageId());
+                traceModerationResult(update, resultPrefix + "delete_unconfirmed");
+                log.warn("{}删除未确认：chatId={} messageId={}", messageType, chatId, message.getMessageId());
             } else {
-                traceModerationResult(update, "deleted");
+                traceModerationResult(update, resultPrefix + "deleted");
             }
         } catch (TelegramApiException e) {
-            traceModerationResult(update, "delete_failed");
-            log.warn("Bot消息删除失败：chatId={} messageId={}", chatId, message.getMessageId(), e);
+            traceModerationResult(update, resultPrefix + "delete_failed");
+            log.warn("{}删除失败：chatId={} messageId={}", messageType, chatId, message.getMessageId(), e);
         }
-        return true;
     }
 
     private static boolean isBot(User user) {
@@ -280,7 +295,7 @@ public class CommonFunction {
                         update.setMessage(update.getEditedMessage());
                     }
 
-                    if (moderateBotMessage(sender, update)) {
+                    if (moderateContactMessage(sender, update) || moderateBotMessage(sender, update)) {
                         return;
                     }
 
