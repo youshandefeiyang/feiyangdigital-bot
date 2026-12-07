@@ -1,5 +1,6 @@
 package top.feiyangdigital.bot;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,6 +45,11 @@ class CommonFunctionContactModerationTest {
     @Mock private AiCheckMessage aiCheckMessage;
     @Mock private AiCheckMedia aiCheckMedia;
     @InjectMocks private CommonFunction commonFunction;
+
+    @BeforeAll
+    static void enableLongPollingSupportAsAtProductionStartup() {
+        ChecklistUpdateSupport.enableForLongPolling();
+    }
 
     @Test
     void nonContactMessageContinuesThroughTheExistingPipeline() {

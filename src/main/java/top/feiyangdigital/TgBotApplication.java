@@ -11,6 +11,7 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.telegram.telegrambots.meta.TelegramBotsApi;
 import org.telegram.telegrambots.meta.api.methods.updates.SetWebhook;
 import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
+import top.feiyangdigital.bot.ChecklistUpdateSupport;
 import top.feiyangdigital.bot.TgLongPollingBot;
 import top.feiyangdigital.bot.TgWebhookBot;
 import top.feiyangdigital.entity.BaseInfo;
@@ -48,6 +49,7 @@ public class TgBotApplication implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
         if ("longPolling".equals(BaseInfo.getBotMode())) {
+            ChecklistUpdateSupport.enableForLongPolling();
             tgLongPollingBot.setBotName(BaseInfo.getBotName());
             tgLongPollingBot.setBotToken(BaseInfo.getBotToken());
             tgLongPollingBot.setGroupCommands();

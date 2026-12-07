@@ -215,6 +215,22 @@ public class CommonFunction {
         return true;
     }
 
+    boolean moderateCustomEmojiMessage(AbsSender sender, Update update) {
+        if (!CustomEmojiSpamRule.matches(update.getMessage())) {
+            return false;
+        }
+        deleteUnlessGroupAdmin(sender, update, "自定义表情广告");
+        return true;
+    }
+
+    boolean moderateChecklistMessage(AbsSender sender, Update update) {
+        if (!ChecklistUpdateSupport.hasChecklist(update.getMessage())) {
+            return false;
+        }
+        deleteUnlessGroupAdmin(sender, update, "待办清单");
+        return true;
+    }
+
     private void deleteUnlessGroupAdmin(AbsSender sender, Update update, String messageType) {
         Message message = update.getMessage();
         String chatId = message.getChatId().toString();
@@ -253,7 +269,9 @@ public class CommonFunction {
                         update.setMessage(update.getEditedMessage());
                     }
 
-                    if (moderateContactMessage(sender, update) || moderateBotMessage(sender, update)) {
+                    if (moderateContactMessage(sender, update) || moderateChecklistMessage(sender, update)
+                            || moderateBotMessage(sender, update)
+                            || moderateCustomEmojiMessage(sender, update)) {
                         return;
                     }
 
